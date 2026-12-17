@@ -1,3 +1,8 @@
+"""
+clock_face.py
+chapter 1: drawing a single clock (for a single leg) and it's time unfolding continually as a sine wave
+"""
+
 import py5
 import numpy as np 
 from hexwalker.legs.leg import FULL_CYCLE
