@@ -1,62 +1,53 @@
 """
 drawing.py 
-Shared drawing functions for the schemepark: contains where each leg's clock sits, 
-and how a single clock is drawn - no rendering, only importable functions
-importable py5 setup and settings 
+the imperative shell: no maths, draw the arrays it has been handed, and absolutely nothing else.
+Input points are in maths coordinates y point up north, on screen it flip and to_screen flips it 
+py5
 """
 import py5
 import numpy as np
-from hexwalker.interleg.topology import LEG_COLOURS
-from hexwalker.legs.leg import FULL_CYCLE
 
 #color defaults 
 INK = '#333333'
 MUTED = '#888888'
 PAPER = '#FFFFFF'
 
-#clock layout legs 0-5 = L1, L2, L3, R1, R2, R3
-RADIUS = 60
-X_LEFT, COLUMN_SPACING = 300, 200
-Y_TOP, ROW_SPACING = 70, 130
+#window 
+WIDTH, HEIGHT = 800, 480
 
-def settings():
-    py5.size(800,400)
+def settings() -> None:
+    """window: size and pixel density, runs once to paint the background"""
+    py5.size(WIDTH, HEIGHT)
     py5.pixel_density(py5.display_density()) #without this lines appear jagged on retina displays
 
-def setup():
+def setup() -> None:
     py5.background(PAPER)
 
-def clock_centre(i): 
-    #returns the centre coordinates of the clock for each leg 
-    side = i // 3 #whole number division gives 0 for left and 1 for right
-    row = i % 3 #modulus gives 0,1,2 for the 3 rows of legs 
-    x = X_LEFT + side * COLUMN_SPACING
-    y = Y_TOP + row * ROW_SPACING
-    return (x, y)
+def to_screen(points: np.ndarray) -> np.ndarray:
+    """(n,2) - (n,2) -> (n,2): keep x, flip y, since y points down on screen"""
+    return np.column_stack([points[:, 0], HEIGHT - points[:, 1]])
 
-def draw_clock(centre_x, centre_y, phi, colour):
-    #draws a single clock at the given centre coordinates, with the given phase and colour
-    py5.stroke(MUTED)
-    py5.stroke_weight(2)
-    py5.no_fill()
-    py5.circle(centre_x, centre_y, 2 * RADIUS)
-    #the clock hand
-    x = centre_x + RADIUS * py5.sin(phi) #sin and cos for x and y as pep is liftoff -> clockwise
-    y = centre_y - RADIUS * py5.cos(phi) #+ radius would put the hand downwards 
-    #at phi = 0, sin is 0 and cos is 1 (hand points north) growing phi = clockwise
+def draw_circles(centres: np.ndarray, radius: float, colour: str) -> None:
+    """one circle per row of centres"""
     py5.stroke(colour)
     py5.stroke_weight(2)
-    py5.line(centre_x, centre_y, x, y)
+    py5.no_fill()
+    for x, y in to_screen(centres):
+        py5.circle(x, y, 2 * radius) 
 
-def draw_six_clocks(phis):
-    py5.background(PAPER)
-    for leg in range(6):
-        x, y = clock_centre(leg)
-        draw_clock(x, y, phis[leg], LEG_COLOURS[leg])
-
-def draw_coil(ax, ay, bx, by, turns, radius):
+def draw_lines(starts: np.ndarray, ends: np.ndarray, colours) -> None:
+    """one line drawn per row from from start to end , in colours[i]"""
+    py5.stroke_weight(2)
+    for (x1, y1), (x2, y2), colour in zip(to_screen(starts), to_screen(ends), colours):
+        py5.stroke(colour)
+        py5.line(x1, y1, x2, y2)
+        
+def draw_coil(ax: float, ay: float, bx: float, by: float, turns: float, radius: float) -> None:
     # a coil from (ax,ay) to (bx, by)
-    length = bx - ax
+    dx, dy = bx - ax, by - ay #gap from point a to point b
+    length = np.hypot(dx, dy) #pythagoras theorem to find length 
+    ex, ey = dx / length, dy / length #along direction with length 1 
+    nx , ny = -ey , ex #n is the across direction turned 90 deg
     thetas = np.linspace(0, FULL_CYCLE * turns, 300)
     py5.stroke(MUTED)
     py5.stroke_weight(1)
@@ -65,10 +56,11 @@ def draw_coil(ax, ay, bx, by, turns, radius):
     for theta in thetas: 
         u = length * theta / (FULL_CYCLE * turns) + radius * (np.cos(theta) - 1) #how far along the spring
         v = radius * np.sin(theta) #how far off the side 
-        py5.vertex(ax + u, ay + v)
+        py5.vertex(ax + u * ex + v * nx, ay + u * ey + v * ny)
     py5.end_shape()
 
     #a point travels along a circle, the centre of thsi circle sliders 100 pixels/turn
     # summation len = 6 turns * 100 = 600
     #the radius has to be bigger than the slide divided by 2pi 
     
+    #def draw_spring(i: int, j: int, turns: int) -> None: 

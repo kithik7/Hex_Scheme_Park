@@ -1,27 +1,37 @@
 """
 imperfect_metronomes.py
 chapter 3: each clock has its own omega (tempo), they draw different speeds at the start of a run
-this is not the addition of noise yet 
-contains the draw_tempo function 
 """
 import py5
 import numpy as np 
 from hexwalker.legs.leg import FULL_CYCLE
 from hexwalker.interleg.topology import LEG_COLOURS, LEG_LABELS
-from drawing import settings, setup, draw_clock, clock_centre, PAPER, draw_six_clocks
-from clock_maths import draw_tempos, step, CLOCK_TRIPOD_START
+import geometry as geo
+import drawing as dr
+import clock_maths as cm
+from drawing import settings, setup 
 
 OMEGA = 0.168 
-SPREAD = 0.02 #deviation (2% off from the other)
+TEMPO_SPREAD = 0.02 #deviation (2% off from the other)
+CLOCK_NOISE = 0.0 # the phase is nudged, ie the clock hand is pushed with each tick ie omega + wiener process
 rng = np.random.default_rng(0) #seeded number generator so it is reusable 
-TEMPOS = draw_tempos(OMEGA, SPREAD, rng)
-phis = CLOCK_TRIPOD_START
+TEMPOS = cm.draw_tempos(OMEGA, TEMPO_SPREAD, rng)
+CENTRES = geo.clock_centres()
+phis = cm.TRIPOD_START
+
 #turn into a class soon - this is the __init__ basically 
 
 def draw():
-    global phis 
-    draw_six_clocks(phis)
-    phis = step(phis, TEMPOS)
-
+    """One frame: draws six clocks from phases, then steps them""" 
+    global phis
+    py5.background(dr.PAPER)
+    tips = geo.clock_hand_tips(phis, CENTRES, geo.RADIUS) #geometry
+    dr.draw_circles(CENTRES, geo.RADIUS, dr.MUTED) #render: face
+    dr.draw_lines(CENTRES, tips, LEG_COLOURS) #render hands
+    phis = cm.step(phis, TEMPOS, CLOCK_NOISE, rng) #core: the next state
+    
+    if py5.frame_count % 60 == 0:
+        print(round((phis[3] - phis[0]) % FULL_CYCLE, 3 ))
+        
 if __name__ == "__main__":
     py5.run_sketch()
