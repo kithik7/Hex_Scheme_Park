@@ -1,6 +1,6 @@
 """
 clock_maths.py
-computation of clock behaviours: tripod start, draw_tempos, step, gaps, pulls
+computation of clock behaviours: tripod start, neighbour_pairs, draw_tempos, step, gaps, pulls
 no graphical rendering
 """
 
@@ -22,7 +22,7 @@ A[NEIGHBOUR_PAIRS[:, 0], NEIGHBOUR_PAIRS[:, 1]] = 1
 A[NEIGHBOUR_PAIRS[:, 1], NEIGHBOUR_PAIRS[:, 0]] = 1
 
 def draw_tempos(omega: float, spread: float, rng: np.random.Generator) -> np.ndarray:
-    """(6,): each clock's own tempo, grows with omega, start positions are drawn from a gaussian once at the start""" 
+    """(6,): each clock's own tempo, grows with omega, tempos, noise is drawn from a gaussian once at the start""" 
     return omega * (1 + rng.normal(0, spread, N_LEGS))
     
 def step(phases: np.ndarray, tempos: np.ndarray, clock_noise: float, rng: np.random.Generator) -> np.ndarray:
@@ -30,9 +30,19 @@ def step(phases: np.ndarray, tempos: np.ndarray, clock_noise: float, rng: np.ran
     noisy_phase_draw = clock_noise * rng.normal(0, 1, N_LEGS) #(6, ), fresh draw each call
     return (phases + tempos + noisy_phase_draw) % FULL_CYCLE
 
+def pair_gaps(phases: np.ndarray) -> np.ndarray:
+    """(6,) -> (7,): for each neighbour pair, how far the to clock is ahead of the from-clock, uses wrapping
+    so that the spring can denote the stretch or shrink (tautness)
+    """
+    from_phases = phases[NEIGHBOUR_PAIRS[:, 0]]
+    to_phases = phases[NEIGHBOUR_PAIRS[:, 1]]
+    plain_phase_gap = to_phases - from_phases #phij - phi_i
+    return (plain_phase_gap + np.pi) % FULL_CYCLE - np.pi
+
 if __name__ == "__main__":
     print (A.sum(axis=1)) #how many neighbours for each leg 
     print(A)
+    
 
 """
 [2. 3. 2. 2. 3. 2.]
