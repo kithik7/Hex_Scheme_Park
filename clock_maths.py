@@ -15,6 +15,7 @@ N_LEGS = len(LEG_LABELS)
 TRIPOD_START = np.array([0.0, np.pi, 0.0, np.pi, 0.0, np.pi])
 NEIGHBOUR_PAIRS = np.array([[0, 1], [1, 2], [3, 4], [4, 5], #same side 
                           [0, 3], [1, 4], [2, 5]]) #across 
+N_PAIRS = len(NEIGHBOUR_PAIRS)
 
 #neighbour matrix
 A = np.zeros((N_LEGS, N_LEGS)) # inner pair = shape, outer pair is fn call parantheses 
@@ -30,14 +31,27 @@ def step(phases: np.ndarray, tempos: np.ndarray, clock_noise: float, rng: np.ran
     noisy_phase_draw = clock_noise * rng.normal(0, 1, N_LEGS) #(6, ), fresh draw each call
     return (phases + tempos + noisy_phase_draw) % FULL_CYCLE
 
+def how_far_ahead(angle: np.ndarray, reference: np.ndarray | float) -> np.ndarray:
+    """the gap from reference to angle on the clock face, taking the shorter way round"""
+    return(angle - reference + np.pi) % FULL_CYCLE - np.pi
+
 def pair_gaps(phases: np.ndarray) -> np.ndarray:
     """(6,) -> (7,): for each neighbour pair, how far the to clock is ahead of the from-clock, uses wrapping
     so that the spring can denote the stretch or shrink (tautness)
     """
     from_phases = phases[NEIGHBOUR_PAIRS[:, 0]]
     to_phases = phases[NEIGHBOUR_PAIRS[:, 1]]
-    plain_phase_gap = to_phases - from_phases #phij - phi_i
-    return (plain_phase_gap + np.pi) % FULL_CYCLE - np.pi
+    return how_far_ahead(to_phases, from_phases)
+
+def how_far_from_rest(gaps: np.ndarray) -> np.ndarray:
+    """(7,) -> (7,): how far each gap is from half a lap, tripod - resting gap = 0 """
+    return how_far_ahead(gaps, np.pi)
+
+def slipped_springs(previous: np.ndarray, current: np.ndarray) -> np.ndarray:
+    """(7,), (7,) -> (7,) True or False: which springs passed through the slip point (middle of the sine wave) since last frame"""
+    flipped = np.sign(previous) != np.sign(current)
+    both_far = (np.abs(previous) > np.pi / 2) & (np.abs(current) > np.pi / 2)
+    return flipped & both_far
 
 if __name__ == "__main__":
     print (A.sum(axis=1)) #how many neighbours for each leg 

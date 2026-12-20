@@ -6,11 +6,13 @@ py5
 """
 import py5
 import numpy as np
+from pathlib import Path
 
 #color defaults 
 INK = '#333333'
 MUTED = '#888888'
 PAPER = '#FFFFFF'
+SLIP = '#E0A100' #slipping spring colour
 
 #window 
 WIDTH, HEIGHT = 800, 480
@@ -42,13 +44,22 @@ def draw_lines(starts: np.ndarray, ends: np.ndarray, colours) -> None:
         py5.stroke(colour)
         py5.line(x1, y1, x2, y2)
 
-def draw_paths(paths: np.ndarray, colour: str) -> None: 
+def draw_paths(paths: np.ndarray, colours) -> None: 
     """open line drawn through the points of a path"""
-    py5.stroke(colour)
     py5.stroke_weight(2)
     py5.no_fill()
-    for path in paths:     
+    for path, colour in zip(paths, colours):
+        py5.stroke(colour)     
         py5.begin_shape()
         for x, y in to_screen(path):
             py5.vertex(x, y)
         py5.end_shape()
+
+def start_svg(path: str) -> None:
+    """start making a copy of the drawing to turn into an SVG file"""
+    Path(path).parent.mkdir(parents=True, exist_ok=True) 
+    py5.begin_record(py5.SVG, path)
+
+def end_svg() -> None:
+    """finish selected frame's svg copying and close"""
+    py5.end_record

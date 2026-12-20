@@ -4,20 +4,38 @@ turns state into shapes as arrays. Functional core, no rendering, y points up in
 """
 
 import numpy as np
+from dataclasses import dataclass
 import clock_maths as cm
 from hexwalker.legs.leg import FULL_CYCLE
 
-CLOCK_RADIUS = 40
-X_LEFT, COLUMN_SPACING = 300, 200
-Y_FRONT, ROW_SPACING = 410, 150 #front row is most since y points up 
+@dataclass(frozen=True)
+class DrawingMeasurements: 
+    """how clocks and springs are drawn, in pixels"""
+    clock_radius: float = 40
+    x_left: float = 300
+    column_spacing: float = 200
+    y_front: float = 410
+    row_spacing: float = 150
+    coil_radius: float = 6
+    pixels_per_loop: float = 14
+    max_loops_change: float = 0.5
+    colored_slip_frames: int = 60 #no. of frames a spring stays coloured after a slip for visualisation
 
-def clock_centres() -> np.ndarray:
+@dataclass(frozen=True)
+class DrawingPositions:
+    """positions worked out from the drawing measurements, worked out once for a run, circle centres for eg."""
+    centres: np.ndarray #(6,2) clock's centree
+    starts: np.ndarray # (7,2) where springs start 
+    ends: np.ndarray #(7, 2), where springs end 
+    rest_loops: np.ndarray # (7,) each spring's rest loops at rest
+
+def clock_centres(measurements: DrawingMeasurements) -> np.ndarray:
     """(6,2): one point with its (x,y) laid out like my walker"""
     legs = np.arange(cm.N_LEGS)
     side = legs // 3 #[0, 0, 0, 1, 1, 1]: left then right 
     row = legs % 3 #[0, 1, 2, 0, 1, 2]: front middle, hind 
-    x = X_LEFT + side * COLUMN_SPACING
-    y = Y_FRONT - row * ROW_SPACING
+    x = measurements.x_left + side * measurements.column_spacing
+    y = measurements.y_front - row * measurements.row_spacing
     return np.column_stack([x, y])
 
 def clock_hand_tips(phases: np.ndarray, centres: np.ndarray, clock_radius: float) -> np.ndarray:
@@ -35,6 +53,10 @@ def spring_ends(centres: np.ndarray, clock_radius: float) -> tuple[np.ndarray, n
     starts = from_centres + clock_radius * directions
     ends = to_centres - clock_radius * directions
     return starts, ends
+
+def spring_loops(distances_from_rest: np.ndarray, rest_loops: np.ndarray, max_loops_change: float) -> np.ndarray:
+    """(7,) -> (7,): each spring's loops; more when its gap is short of half a lap, fewer when past it"""
+    return rest_loops * (1 - max_loops_change * distances_from_rest / np.pi)
 
 def coil_points(
         start: np.ndarray, 
@@ -55,14 +77,26 @@ def coil_points(
     across_distance = coil_radius * np.sin(thetas) - coil_radius * np.sin(end_angle ) * point_progress 
     return start + along_distance[:, None] * along_direction + across_distance[:, None] * across_direction
 
+def fixed_positions(measurements: DrawingMeasurements) -> DrawingPositions:
+    """drawing measurements -> returns class drawing positions: clock centres, spring ends and rest loops, computed once"""
+    centres = clock_centres(measurements)
+    starts, ends = spring_ends(centres, measurements.clock_radius)
+    rest_loops = np.linalg.norm(ends - starts, axis=1) / measurements.pixels_per_loop
+    return DrawingPositions(centres=centres, starts=starts, ends=ends, rest_loops=rest_loops)
 
+def count_down_slip_colour(frames_left: np.ndarray, slips: np.ndarray, slip_colour_frames: int) -> np.ndarray:
+    """(7,) -> (7,): for each spring, frames left in its slip colour; back to slip_colour_frames when it slips, otherwise one fewer"""
+    return np.where(slips, slip_colour_frames, np.maximum(frames_left - 1, 0))
 
 if __name__ == "__main__":
     from clock_maths import TRIPOD_START
-    print(clock_centres())
-    print(clock_hand_tips(TRIPOD_START, clock_centres(), RADIUS))
+    measurements = DrawingMeasurements()
+    centres = clock_centres(measurements)
+    print(centres)
+    print(clock_hand_tips(TRIPOD_START, centres, measurements.clock_radius))
     #spring ends
-    starts, ends = spring_ends(clock_centres(), RADIUS)
+    starts, ends = spring_ends(centres, measurements.clock_radius)
     print(starts[0], ends[0])   # L1 to L2: expect [300. 370.] [300. 300.]
     print(starts[4], ends[4])   # L1 to R1: expect [340. 410.] [460. 410.]
-
+    positions = fixed_positions(measurements)
+    print(positions.rest_loops)
