@@ -6,7 +6,6 @@ py5
 """
 import py5
 import numpy as np
-from pathlib import Path
 
 #color defaults 
 INK = '#333333'
@@ -14,28 +13,25 @@ MUTED = '#888888'
 PAPER = '#FFFFFF'
 SLIP = '#E0A100' #slipping spring colour
 
-#window 
-WIDTH, HEIGHT = 800, 480
-
-def settings() -> None:
-    """window: size and pixel density, runs once to paint the background"""
-    py5.size(WIDTH, HEIGHT)
-    py5.pixel_density(py5.display_density()) #without this lines appear jagged on retina displays
+def open_window(width: int, height: int) -> None: #has to be defined in each sketch, setup is imported
+    py5.size(width, height)
+    py5.pixel_density(py5.display_density())
 
 def setup() -> None:
     py5.background(PAPER)
+    py5.text_font(py5.create_font("LMRoman10-Regular", 14))
 
 def to_screen(points: np.ndarray) -> np.ndarray:
     """(n,2) - (n,2) -> (n,2): keep x, flip y, since y points down on screen"""
-    return np.column_stack([points[:, 0], HEIGHT - points[:, 1]])
+    return np.column_stack([points[:, 0], py5.height - points[:, 1]])
 
-def draw_circles(centres: np.ndarray, radius: float, colour: str) -> None:
-    """one circle per row of centres"""
-    py5.stroke(colour)
+def draw_circles(centres: np.ndarray, radius: float, colours) -> None:
+    """one circle per row of centres, in colours according to leg_labels"""
     py5.stroke_weight(2)
     py5.no_fill()
-    for x, y in to_screen(centres):
-        py5.circle(x, y, 2 * radius) 
+    for (x, y), colour in zip(to_screen(centres), colours):
+        py5.stroke(colour)
+        py5.circle(x, y, 2 * radius)
 
 def draw_lines(starts: np.ndarray, ends: np.ndarray, colours) -> None:
     """one line drawn per row from from start to end , in colours[i]"""
@@ -55,11 +51,10 @@ def draw_paths(paths: np.ndarray, colours) -> None:
             py5.vertex(x, y)
         py5.end_shape()
 
-def start_svg(path: str) -> None:
-    """start making a copy of the drawing to turn into an SVG file"""
-    Path(path).parent.mkdir(parents=True, exist_ok=True) 
-    py5.begin_record(py5.SVG, path)
-
-def end_svg() -> None:
-    """finish selected frame's svg copying and close"""
-    py5.end_record
+def draw_labels(points: np.ndarray, texts, colours) -> None:
+    """one piece of text per row of points, centred on the point, in colours[i]"""
+    py5.text_align(py5.CENTER, py5.CENTER)
+    py5.text_size(14)
+    for (x, y), text, colour in zip(to_screen(points), texts, colours):
+        py5.fill(colour)          # text is coloured with fill, not stroke
+        py5.text(text, x, y)

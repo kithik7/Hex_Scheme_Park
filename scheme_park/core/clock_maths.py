@@ -5,22 +5,26 @@ no graphical rendering
 """
 
 import numpy as np 
-from hexwalker.interleg.topology import LEG_LABELS
+from hexwalker.interleg.topology import N_LEGS, N_PAIRS
+from hexwalker.interleg import topology
 from hexwalker.legs.leg import FULL_CYCLE
+from dataclasses import dataclass
 
-N_LEGS = len(LEG_LABELS)
-
-#The canonical tripod start, legs 0-5 = L1, L2, L3, R1, R2, R3
 #group A (L1, R2, L3) at 0, group B (L2, R1, R3) at 1/2 a lap
-TRIPOD_START = np.array([0.0, np.pi, 0.0, np.pi, 0.0, np.pi])
-NEIGHBOUR_PAIRS = np.array([[0, 1], [1, 2], [3, 4], [4, 5], #same side 
-                          [0, 3], [1, 4], [2, 5]]) #across 
-N_PAIRS = len(NEIGHBOUR_PAIRS)
-
-#neighbour matrix
+NEIGHBOUR_PAIRS = np.array(topology.NEIGHBOUR_PAIRS) #(7, 2) Such that [:,0] indexing would work
 A = np.zeros((N_LEGS, N_LEGS)) # inner pair = shape, outer pair is fn call parantheses 
 A[NEIGHBOUR_PAIRS[:, 0], NEIGHBOUR_PAIRS[:, 1]] = 1
 A[NEIGHBOUR_PAIRS[:, 1], NEIGHBOUR_PAIRS[:, 0]] = 1
+TRIPOD_START = np.array([0.0, np.pi, 0.0, np.pi, 0.0, np.pi])
+#The canonical tripod start, legs 0-5 = L1, L2, L3, R1, R2, R3
+
+@dataclass(frozen=True)
+class ClockParameters:
+    """knobs for one run of six clocks, chosen before the start of a run, changes with every iter"""
+    omega: float = 0.168 #base_tempo, rad per tick
+    tempo_spread: float = 0.0 #how far each clock's speed is off, as a fraction of omega
+    clock_noise: float = 0.0 #size of the shove drawn from a gaussian at each tick
+    seed: int = 0 #makes random draws repeatable for saving
 
 def draw_tempos(omega: float, spread: float, rng: np.random.Generator) -> np.ndarray:
     """(6,): each clock's own tempo, grows with omega, tempos, noise is drawn from a gaussian once at the start""" 

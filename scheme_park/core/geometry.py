@@ -5,7 +5,7 @@ turns state into shapes as arrays. Functional core, no rendering, y points up in
 
 import numpy as np
 from dataclasses import dataclass
-import clock_maths as cm
+from scheme_park.core import clock_maths as cm
 from hexwalker.legs.leg import FULL_CYCLE
 
 @dataclass(frozen=True)
@@ -28,6 +28,44 @@ class DrawingPositions:
     starts: np.ndarray # (7,2) where springs start 
     ends: np.ndarray #(7, 2), where springs end 
     rest_loops: np.ndarray # (7,) each spring's rest loops at rest
+
+@dataclass(frozen=True)
+class SharedDialMeasurements:
+    """one shared clock face for all legs in pixels"""
+    centre_xs: tuple = (230, 610) #left dial : tempo spread, right dial: phase noise
+    centre_y: float = 240
+    radius: float = 130
+    label_placement_gap: float = 20 #labels placed away from edge
+    legend_x: float = 40
+    legend_top: float = 400
+    legend_spacing: float = 24
+    title_y: float = 440
+
+MARK_ANGLES = np.array([0, np.pi / 2, np.pi, 3 * np.pi / 2])   # module level in geometry.py
+MARK_TEXTS = ("0", "π/2", "π", "3π/2")
+
+@dataclass(frozen=True)
+class DialPositions:
+    """positions for a row of dials, worked out once from the dial measurements"""
+    centres: np.ndarray # (n_dials, 2) each dial's centre
+    hand_centres: np.ndarray # (n_dials, 6, 2) the dial's centre, once per hand
+    mark_points: np.ndarray # (n_dials, 4, 2) where the phase labels are placed
+    title_points: np.ndarray  # (n_dials, 1, 2) where each dial's title sits
+    legend: np.ndarray  
+
+def dial_positions(m: SharedDialMeasurements) -> DialPositions:
+    """measurements -> every fixed position of the dials"""
+    centres = np.column_stack([m.centre_xs, np.full(len(m.centre_xs), m.centre_y)])
+    hand_centres = np.repeat(centres[:, None, :], cm.N_LEGS, axis=1)
+    marks = [clock_hand_tips(MARK_ANGLES, np.tile(c, (len(MARK_ANGLES), 1)), m.radius + m.label_placement_gap)
+             for c in centres]
+    titles = np.column_stack([centres[:, 0], np.full(len(centres), m.title_y)])[:, None, :]
+    legend = stacked_positions(m.legend_x, m.legend_top, m.legend_spacing, cm.N_LEGS)
+    return DialPositions(centres, hand_centres, np.array(marks), titles, legend)
+
+def stacked_positions(x:float, top: float, spacing: float, n: int) -> np.ndarray:
+    """(n, 2): n points in a column going down from top, a legend"""
+    return np.column_stack([np.full(n, x), top - spacing * np.arange(n)])
 
 def clock_centres(measurements: DrawingMeasurements) -> np.ndarray:
     """(6,2): one point with its (x,y) laid out like my walker"""
@@ -88,12 +126,12 @@ def count_down_slip_colour(frames_left: np.ndarray, slips: np.ndarray, slip_colo
     """(7,) -> (7,): for each spring, frames left in its slip colour; back to slip_colour_frames when it slips, otherwise one fewer"""
     return np.where(slips, slip_colour_frames, np.maximum(frames_left - 1, 0))
 
+
 if __name__ == "__main__":
-    from clock_maths import TRIPOD_START
     measurements = DrawingMeasurements()
     centres = clock_centres(measurements)
     print(centres)
-    print(clock_hand_tips(TRIPOD_START, centres, measurements.clock_radius))
+    print(clock_hand_tips(cm.TRIPOD_START, centres, measurements.clock_radius))
     #spring ends
     starts, ends = spring_ends(centres, measurements.clock_radius)
     print(starts[0], ends[0])   # L1 to L2: expect [300. 370.] [300. 300.]
