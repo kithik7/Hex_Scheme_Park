@@ -63,6 +63,21 @@ def dial_positions(m: SharedDialMeasurements) -> DialPositions:
     legend = stacked_positions(m.legend_x, m.legend_top, m.legend_spacing, cm.N_LEGS)
     return DialPositions(centres, hand_centres, np.array(marks), titles, legend)
 
+@dataclass(frozen=True)
+class LinePlotMeasurements:
+    """where a line plot sits in the window, in pixels"""
+    x_left: float = 470
+    x_right: float = 770
+    y_middle: float = 240 # height of the zero line
+    half_height: float = 130  # pixels from the zero line to max_offset
+    max_offset: float = np.pi # rad, the largest offset that fits
+
+def plot_points(ticks: np.ndarray, offsets: np.ndarray, n_ticks: int, m: LinePlotMeasurements) -> np.ndarray:
+    """(n,), (n,) -> (n, 2): time runs left to right, offset runs up and down from the zero line"""
+    x = m.x_left + (m.x_right - m.x_left) * ticks / n_ticks
+    y = m.y_middle + m.half_height * offsets / m.max_offset
+    return np.column_stack([x, y])
+
 def stacked_positions(x:float, top: float, spacing: float, n: int) -> np.ndarray:
     """(n, 2): n points in a column going down from top, a legend"""
     return np.column_stack([np.full(n, x), top - spacing * np.arange(n)])
@@ -80,6 +95,12 @@ def clock_hand_tips(phases: np.ndarray, centres: np.ndarray, clock_radius: float
     """(6, 2) the point where each clock hand ends, phi = 0 points straight up, growing phi turns clockwise"""
     offsets = np.column_stack([np.sin(phases), np.cos(phases)]) #centre + radius(sin phi i, cos phi i)
     return centres + clock_radius * offsets
+
+def wedge_points(centre: np.ndarray, gap: float, radius: float, n_points: int = 60) -> np.ndarray:
+    """(2,) -> (n_points + 1, 2): points to depict tempo spread in clocks"""
+    angles = np.linspace(0, gap, n_points)  #evenly spaced from the still hand to the drifting one
+    rim = clock_hand_tips(angles, centre, radius) 
+    return np.vstack([centre, rim])  
 
 def spring_ends(centres: np.ndarray, clock_radius: float) -> tuple[np.ndarray, np.ndarray]:
     """(6, 2) -> (7, 2), (7, 2): where each spring starts and ends, from the edges of a clock face"""

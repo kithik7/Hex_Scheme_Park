@@ -12,6 +12,7 @@ INK = '#333333'
 MUTED = '#888888'
 PAPER = '#FFFFFF'
 SLIP = '#E0A100' #slipping spring colour
+WEDGE = '#E6E6E6' #filled gap between two clock hands
 
 def open_window(width: int, height: int) -> None: #has to be defined in each sketch, setup is imported
     py5.size(width, height)
@@ -58,3 +59,19 @@ def draw_labels(points: np.ndarray, texts, colours) -> None:
     for (x, y), text, colour in zip(to_screen(points), texts, colours):
         py5.fill(colour)          # text is coloured with fill, not stroke
         py5.text(text, x, y)
+
+def draw_filled_shape(points: np.ndarray, colour: str) -> None:
+    """closed shape through points, filled with no outline"""
+    py5.no_stroke()
+    py5.fill(colour)
+    py5.begin_shape()
+    for x, y in to_screen(points):
+        py5.vertex(x,y)
+    py5.end_shape(py5.CLOSE)
+
+def draw_beads(points: np.ndarray, radii: np.ndarray, colours) -> None:
+    """one filled dot per row of points, each with its own radius and colour"""
+    py5.no_stroke()
+    for (x, y), radius, colour in zip(to_screen(points), radii, colours):
+        py5.fill(colour)
+        py5.circle(x, y, 2 * radius)     
