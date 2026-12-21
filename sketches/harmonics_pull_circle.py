@@ -8,7 +8,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from hexwalker.legs.leg import FULL_CYCLE
 from scheme_park.core import clock_maths as cm
-from matplotlib.widgets import Slider
+from matplotlib.widgets import Slider, Button
 from matplotlib.animation import FuncAnimation
 from hexwalker.interleg.topology import LEG_COLOURS, LEG_LABELS
 from scheme_park.core import geometry as geo
@@ -111,6 +111,16 @@ def next_tick(frame) -> None:
     for leg, line in enumerate(strip_lines):
         line.set_data(ticks, pull_history[:, leg])
     strip_axes.set_xlim(max(0, frame - STRIP_TICKS), max(STRIP_TICKS, frame))
+
+restart_button = Button(figure.add_axes([0.42, 0.005, 0.16, 0.04]), "New random start")
+
+def new_start(event) -> None:
+    """draw six new random phases; the clocks start again from there"""
+    global phases, pull_history
+    phases = rng.uniform(0, FULL_CYCLE, cm.N_LEGS)
+    pull_history[:] = np.nan
+
+restart_button.on_clicked(new_start)
 
 animation = FuncAnimation(figure, next_tick, interval=80, cache_frame_data=False)
 
